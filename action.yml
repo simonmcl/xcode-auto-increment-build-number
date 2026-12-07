@@ -1,0 +1,106 @@
+name: Xcode Auto Increment Build Number
+description: >-
+  Looks up the highest build number already uploaded to App Store Connect / TestFlight
+  for an app version, adds one, and writes it into a local Xcode project before it is archived.
+author: simonmcl
+branding:
+  icon: arrow-up-circle
+  color: blue
+
+inputs:
+  issuer-id:
+    description: App Store Connect API issuer ID (pass the `APPSTORE_ISSUER_ID` secret).
+    required: true
+  key-id:
+    description: App Store Connect API key ID (pass the `APPSTORE_KEY_ID` secret).
+    required: true
+  private-key:
+    description: >-
+      Contents of the App Store Connect API `.p8` private key (pass the `APPSTORE_API_PRIVATE_KEY` secret).
+      Raw PEM text or a base64 encoding of it are both accepted.
+    required: true
+  bundle-id:
+    description: Bundle identifier of the app in App Store Connect, e.g. `com.example.myapp`. Required unless `app-id` is set.
+    required: false
+    default: ""
+  app-id:
+    description: Numeric Apple ID of the app in App Store Connect. Skips the bundle ID lookup when set.
+    required: false
+    default: ""
+  project-path:
+    description: >-
+      Path to the `.xcodeproj` to edit, relative to `working-directory`. If omitted, the single
+      `.xcodeproj` found in `working-directory` is used.
+    required: false
+    default: ""
+  info-plist-path:
+    description: >-
+      Optional path(s) to Info.plist files, newline or comma separated, relative to `working-directory`.
+      Only needed when a plist hardcodes `CFBundleVersion` instead of using `$(CURRENT_PROJECT_VERSION)`.
+    required: false
+    default: ""
+  marketing-version:
+    description: >-
+      App version (CFBundleShortVersionString) to look up builds for, e.g. `1.4.0`. If omitted it is read
+      from `MARKETING_VERSION` in the project (all build configurations must agree) or from the Info.plist.
+    required: false
+    default: ""
+  platform:
+    description: >-
+      App Store Connect platform to filter builds by: `IOS`, `MAC_OS`, `TV_OS` or `VISION_OS`.
+      Set to an empty string to consider builds from every platform.
+    required: false
+    default: IOS
+  scope:
+    description: >-
+      `version` (default) finds the highest build for `marketing-version` only. `app` finds the highest
+      build across every version of the app, for teams that keep build numbers increasing forever.
+    required: false
+    default: version
+  initial-build-number:
+    description: Build number to use when no builds exist yet for the version/app.
+    required: false
+    default: "1"
+  minimum-build-number:
+    description: Optional floor; the new build number will never be lower than this.
+    required: false
+    default: ""
+  working-directory:
+    description: Directory that paths are resolved against.
+    required: false
+    default: "."
+
+outputs:
+  build-number:
+    description: The new build number written to the project.
+    value: ${{ steps.bump.outputs.build-number }}
+  previous-build-number:
+    description: The highest build number found in App Store Connect (empty if none).
+    value: ${{ steps.bump.outputs.previous-build-number }}
+  marketing-version:
+    description: The app version builds were looked up for.
+    value: ${{ steps.bump.outputs.marketing-version }}
+  app-id:
+    description: The App Store Connect app ID that was used.
+    value: ${{ steps.bump.outputs.app-id }}
+
+runs:
+  using: composite
+  steps:
+    - id: bump
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        ASC_ISSUER_ID: ${{ inputs.issuer-id }}
+        ASC_KEY_ID: ${{ inputs.key-id }}
+        ASC_PRIVATE_KEY: ${{ inputs.private-key }}
+        INPUT_BUNDLE_ID: ${{ inputs.bundle-id }}
+        INPUT_APP_ID: ${{ inputs.app-id }}
+        INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+        INPUT_INFO_PLIST_PATH: ${{ inputs.info-plist-path }}
+        INPUT_MARKETING_VERSION: ${{ inputs.marketing-version }}
+        INPUT_PLATFORM: ${{ inputs.platform }}
+        INPUT_SCOPE: ${{ inputs.scope }}
+        INPUT_INITIAL_BUILD_NUMBER: ${{ inputs.initial-build-number }}
+        INPUT_MINIMUM_BUILD_NUMBER: ${{ inputs.minimum-build-number }}
+      run: python3 "$GITHUB_ACTION_PATH/scripts/bump_build_number.py"
