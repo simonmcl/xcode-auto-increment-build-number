@@ -19,12 +19,15 @@ inputs:
       Contents of the App Store Connect API `.p8` private key (pass the `APPSTORE_API_PRIVATE_KEY` secret).
       Raw PEM text or a base64 encoding of it are both accepted.
     required: true
-  bundle-id:
-    description: Bundle identifier of the app in App Store Connect, e.g. `com.example.myapp`. Required unless `app-id` is set.
+  app-id:
+    description: >-
+      Numeric Apple ID of the app (App Store Connect > App Information), e.g. `1234567890`.
+      Set this or `bundle-id`. Either input accepts either form: an all-digits value is treated as the Apple ID.
     required: false
     default: ""
-  app-id:
-    description: Numeric Apple ID of the app in App Store Connect. Skips the bundle ID lookup when set.
+  bundle-id:
+    description: >-
+      Bundle identifier of the app, e.g. `com.example.myapp`, used to look up the Apple ID when `app-id` is not set.
     required: false
     default: ""
   project-path:

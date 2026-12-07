@@ -235,6 +235,19 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(outputs["build-number"], "1")
         self.assertFalse(any("/v1/apps" in r for r in self.api.requests))
 
+    def test_app_id_skips_lookup(self):
+        outputs = bump.run(self.env(INPUT_BUNDLE_ID="", INPUT_APP_ID="111"), transport=self.api)
+        self.assertEqual((outputs["app-id"], outputs["build-number"]), ("111", "11"))
+        self.assertFalse(any("/v1/apps" in r for r in self.api.requests))
+
+    def test_inputs_accept_either_form(self):
+        # Apple ID in bundle-id, bundle ID in app-id: both are recognised by their format.
+        outputs = bump.run(self.env(INPUT_BUNDLE_ID="111"), transport=self.api)
+        self.assertEqual(outputs["app-id"], "111")
+        self.assertFalse(any("/v1/apps" in r for r in self.api.requests))
+        outputs = bump.run(self.env(INPUT_BUNDLE_ID="", INPUT_APP_ID="com.example.myapp"), transport=self.api)
+        self.assertEqual(outputs["app-id"], "111")
+
     def test_hardcoded_info_plist(self):
         plist_path = os.path.join(self.work, "Info.plist")
         with open(plist_path, "wb") as handle:

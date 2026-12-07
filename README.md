@@ -7,7 +7,7 @@ The action only edits the checked-out copy of the project. **Nothing is committe
 ## How it works
 
 1. It signs a short-lived (15 minute) App Store Connect API token from your API key. It uses only Python 3 and `openssl`, which GitHub's macOS and Ubuntu runners already have, so there is nothing to install.
-2. It finds the app by bundle ID, or uses `app-id` if you give one.
+2. It uses the app's numeric Apple ID (`app-id`). If you give a bundle ID instead, it looks the Apple ID up first.
 3. It lists every build uploaded for the app version (`MARKETING_VERSION`), expired and still-processing builds included, and takes the highest build number. Numbers are compared as numbers, so `10` beats `9`, and dotted numbers such as `1.2.10` also work.
 4. It adds one to that number, or uses `initial-build-number` (default `1`) if the version has no builds yet.
 5. It sets `CURRENT_PROJECT_VERSION` to the new number in every build configuration in `project.pbxproj`. If you list Info.plist files that hardcode `CFBundleVersion`, it updates those too.
@@ -56,7 +56,7 @@ jobs:
           issuer-id: ${{ secrets.APPSTORE_ISSUER_ID }}
           key-id: ${{ secrets.APPSTORE_KEY_ID }}
           private-key: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
-          bundle-id: com.example.myapp
+          app-id: "1234567890"                # numeric Apple ID, or use bundle-id: com.example.myapp
           project-path: MyApp.xcodeproj        # optional if there is only one .xcodeproj
 
       - name: Show build number
@@ -84,7 +84,7 @@ The project lives in a subfolder, the version is set explicitly, and the build n
           issuer-id: ${{ secrets.APPSTORE_ISSUER_ID }}
           key-id: ${{ secrets.APPSTORE_KEY_ID }}
           private-key: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
-          bundle-id: com.example.myapp
+          bundle-id: com.example.myapp       # looked up to find the Apple ID
           working-directory: ios
           project-path: MyApp.xcodeproj
           marketing-version: 2.3.0
@@ -114,8 +114,8 @@ Build numbers increase across every version of the app (this is required for mac
 | `issuer-id` | yes | | App Store Connect API issuer ID (`APPSTORE_ISSUER_ID`). |
 | `key-id` | yes | | App Store Connect API key ID (`APPSTORE_KEY_ID`). |
 | `private-key` | yes | | `.p8` key contents, as PEM or base64 (`APPSTORE_API_PRIVATE_KEY`). |
-| `bundle-id` | one of these two | | The app's bundle ID, used to look up its App Store Connect ID. |
-| `app-id` | one of these two | | The app's numeric Apple ID (App Store Connect → App Information). Skips the lookup. |
+| `app-id` | this or `bundle-id` | | The app's numeric Apple ID (App Store Connect → App Information), e.g. `1234567890`. |
+| `bundle-id` | this or `app-id` | | The app's bundle ID, e.g. `com.example.myapp`. The action looks up the Apple ID from it, which takes one extra API call. |
 | `project-path` | no | the only `.xcodeproj` in `working-directory` | Path to the `.xcodeproj` (or its `project.pbxproj`) to edit. |
 | `info-plist-path` | no | | Info.plist paths, newline or comma separated, whose hardcoded `CFBundleVersion` should also be updated. Plists that use `$(...)` are left alone. |
 | `marketing-version` | no | read from the project | Version to look up builds for. When omitted, the action uses the first listed Info.plist's literal `CFBundleShortVersionString`, or else `MARKETING_VERSION` from the project. Every build configuration must agree on it. |
@@ -124,6 +124,8 @@ Build numbers increase across every version of the app (this is required for mac
 | `initial-build-number` | no | `1` | Used when no builds exist yet. |
 | `minimum-build-number` | no | | The new number is never lower than this. Useful when migrating from another numbering scheme. |
 | `working-directory` | no | `.` | Directory that the other paths are relative to. |
+
+Either input accepts either form. An all-digits value is always treated as the Apple ID and anything else as a bundle ID, so putting the number in `bundle-id` still works.
 
 ## Outputs
 

@@ -355,7 +355,11 @@ def run(env, transport=urllib_transport):
     bundle_id = env.get("INPUT_BUNDLE_ID", "").strip()
     app_id = env.get("INPUT_APP_ID", "").strip()
     if not bundle_id and not app_id:
-        raise ActionError("Set either bundle-id or app-id.")
+        raise ActionError("Set either app-id (the numeric Apple ID) or bundle-id.")
+    # Either input may hold either form: Apple IDs are all digits, bundle IDs never are.
+    given = [value for value in (app_id, bundle_id) if value]
+    app_id = next((value for value in given if value.isdigit()), "")
+    bundle_id = next((value for value in given if not value.isdigit()), "")
 
     platform = env.get("INPUT_PLATFORM", "").strip().upper()
     if platform and platform not in VALID_PLATFORMS:
